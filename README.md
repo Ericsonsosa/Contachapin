@@ -26,4 +26,5 @@ El sitio se actualiza automáticamente cada vez que se hace un *push* a la rama 
 ├── css/                # Hojas de estilo
 ├── js/                 # Archivos de scripts
 ├── img/                # Imágenes y logotipos
+├── sitemap/            # registro buscador
 └── README.md           # Documentación del proyecto
