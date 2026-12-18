@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://contachapin.com/</loc>
-    <lastmod>2026-12-09</lastmod>
-    <priority>1.0</priority>
-  </url>
+  <url><loc>https://contachapin.com/</loc><lastmod>2026-12-18</lastmod><priority>1.0</priority></url>
+  <url><loc>https://contachapin.com/nominas-planillas-igss/</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
+  <url><loc>https://contachapin.com/impuestos-sat/</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
+  <url><loc>https://contachapin.com/contabilidad-para-pymes/</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
+  <url><loc>https://contachapin.com/facturacion-fel-odoo/</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
+  <url><loc>https://contachapin.com/DTEOdoo.html</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
+  <url><loc>https://contachapin.com/ImpresionDTE.html</loc><lastmod>2026-12-18</lastmod><priority>0.8</priority></url>
 </urlset>
