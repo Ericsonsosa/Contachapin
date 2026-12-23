@@ -252,12 +252,15 @@
   <div class="section-title">Columnas que se exportarán al Excel</div>
   <div class="col-map">
     <div class="col-item"><span class="col-tag">partner_id</span><span class="col-src">← NombreReceptor</span></div>
-    <div class="col-item"><span class="col-tag">serie_fel</span><span class="col-src">← NumeroAutorizacion / Serie</span></div>
-    <div class="col-item"><span class="col-tag">numero_fel</span><span class="col-src">← NumeroAutorizacion / Numero</span></div>
     <div class="col-item"><span class="col-tag">invoice_date</span><span class="col-src">← FechaHoraEmision (solo fecha)</span></div>
     <div class="col-item"><span class="col-tag">invoice_line_ids/name</span><span class="col-src">← Descripcion (por línea)</span></div>
     <div class="col-item"><span class="col-tag">invoice_line_ids/price_unit</span><span class="col-src">← PrecioUnitario (por línea)</span></div>
+    <div class="col-item"><span class="col-tag">tipo_gasto</span><span class="col-src">← (en blanco)</span></div>
+    <div class="col-item"><span class="col-tag">invoice_line_ids/account_id</span><span class="col-src">← (en blanco)</span></div>
+    <div class="col-item"><span class="col-tag">serie_fel</span><span class="col-src">← Serie (antes del "-")</span></div>
+    <div class="col-item"><span class="col-tag">numero_fel</span><span class="col-src">← Numero (después del "-")</span></div>
     <div class="col-item"><span class="col-tag">ref</span><span class="col-src">← Serie-Numero (concatenado)</span></div>
+    <div class="col-item"><span class="col-tag">payment_reference</span><span class="col-src">← Serie-Numero (igual a ref)</span></div>
   </div>
 </div>
 
@@ -294,7 +297,6 @@
     <button class="btn btn-ai"      id="btn-ai"      style="display:none">🔧 Corregir tildes</button>
     <button class="btn btn-success" id="btn-export"  style="display:none">📥 Descargar Excel</button>
   </div>
-  </div>
 
   <div id="progress-wrap">
     <div class="prog-bar-bg"><div id="prog-bar"></div></div>
@@ -318,12 +320,15 @@
       <thead>
         <tr>
           <th>partner_id</th>
-          <th>serie_fel</th>
-          <th>numero_fel</th>
           <th>invoice_date</th>
           <th>invoice_line_ids/name</th>
           <th style="text-align:right">invoice_line_ids/price_unit</th>
+          <th>tipo_gasto</th>
+          <th>invoice_line_ids/account_id</th>
+          <th>serie_fel</th>
+          <th>numero_fel</th>
           <th>ref</th>
+          <th>payment_reference</th>
         </tr>
       </thead>
       <tbody id="table-body"></tbody>
@@ -360,8 +365,8 @@
   const fileNameEl   = document.getElementById('file-name');
   const btnProcess   = document.getElementById('btn-process');
   const btnExport    = document.getElementById('btn-export');
-  const btnAi       = document.getElementById('btn-ai');
-  const apikeyWrap  = { style: {} }; // placeholder
+  const btnAi        = document.getElementById('btn-ai');
+  const apikeyWrap   = { style: {} }; // placeholder
   const progressWrap = document.getElementById('progress-wrap');
   const progBar      = document.getElementById('prog-bar');
   const progLabel    = document.getElementById('prog-label');
@@ -493,26 +498,21 @@
   }
 
   // ── ENCODING-AWARE XML READER ────────────────────────────────────────────────
-  // Lee el archivo como bytes, detecta el encoding declarado en el XML
-  // (ISO-8859-1, Windows-1252, UTF-8, etc.) y decodifica correctamente.
   async function readXmlWithEncoding(zipEntry) {
     const bytes = await zipEntry.async('uint8array');
 
-    // Peek at first 200 bytes as ASCII to find the encoding declaration
     const peek = String.fromCharCode(...bytes.slice(0, 200));
     const match = peek.match(/encoding\s*=\s*["']([^"']+)["']/i);
     let encoding = match ? match[1].toLowerCase() : 'utf-8';
 
-    // Normalizar aliases comunes
     if (encoding === 'iso-8859-1' || encoding === 'latin-1' || encoding === 'latin1') {
-      encoding = 'windows-1252'; // superset de ISO-8859-1, maneja más caracteres
+      encoding = 'windows-1252';
     }
 
     try {
       const decoder = new TextDecoder(encoding);
       return decoder.decode(bytes);
     } catch (e) {
-      // Si el encoding no es reconocido, intentar UTF-8
       const decoder = new TextDecoder('utf-8');
       return decoder.decode(bytes);
     }
@@ -527,7 +527,6 @@
 
     const NS = 'http://www.sat.gob.gt/dte/fel/0.2.0';
 
-    // Universal element finder: namespace → plain → prefixed
     function getEl(root, name) {
       return root.getElementsByTagNameNS(NS, name)[0]
           || root.querySelector(name)
@@ -559,12 +558,18 @@
       partnerId = emisorEl ? (emisorEl.getAttribute('NombreEmisor') || '').trim() : '';
     }
 
-    // FechaHoraEmision → solo la parte de fecha "YYYY-MM-DD"
+    // FechaHoraEmision → formato "dd/mm/yyyy"
     const datosGenEl = getEl(doc, 'DatosGenerales');
     let invoiceDate  = '';
     if (datosGenEl) {
       const raw = datosGenEl.getAttribute('FechaHoraEmision') || '';
-      invoiceDate = raw.split('T')[0]; // "2026-04-29"
+      const datePart = raw.split('T')[0];
+      if (datePart && datePart.includes('-')) {
+        const [yyyy, mm, dd] = datePart.split('-');
+        invoiceDate = `${dd}/${mm}/${yyyy}`;
+      } else {
+        invoiceDate = datePart;
+      }
     }
 
     // Items
@@ -579,12 +584,15 @@
       const isFirst = idx === 0;
       return {
         partner_id:                    isFirst ? partnerId   : '',
-        serie_fel:                     isFirst ? serie       : '',
-        numero_fel:                    isFirst ? numero      : '',
         invoice_date:                  isFirst ? invoiceDate : '',
         'invoice_line_ids/name':       descripcion,
         'invoice_line_ids/price_unit': precioNum,
+        tipo_gasto:                    '',
+        'invoice_line_ids/account_id': '',
+        serie_fel:                     isFirst ? serie       : '',
+        numero_fel:                    isFirst ? numero      : '',
         ref:                           isFirst ? ref         : '',
+        payment_reference:             isFirst ? ref         : '',
       };
     });
   }
@@ -596,18 +604,21 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="text-col">${esc(r.partner_id)}</td>
-        <td class="num-col">${esc(r.serie_fel)}</td>
-        <td class="num-col">${esc(r.numero_fel)}</td>
         <td class="date-col">${esc(r.invoice_date)}</td>
         <td class="text-col">${esc(r['invoice_line_ids/name'])}</td>
         <td class="price-col">${esc(String(r['invoice_line_ids/price_unit']))}</td>
+        <td class="muted-col">${esc(r.tipo_gasto)}</td>
+        <td class="muted-col">${esc(r['invoice_line_ids/account_id'])}</td>
+        <td class="num-col">${esc(r.serie_fel)}</td>
+        <td class="num-col">${esc(r.numero_fel)}</td>
         <td class="muted-col">${esc(r.ref)}</td>
+        <td class="muted-col">${esc(r.payment_reference)}</td>
       `;
       tableBody.appendChild(tr);
     });
     if (rows.length > 300) {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td colspan="7" style="color:var(--muted);text-align:center;padding:12px;font-size:12px;">
+      tr.innerHTML = `<td colspan="10" style="color:var(--muted);text-align:center;padding:12px;font-size:12px;">
         … y ${rows.length - 300} filas más — todas se incluirán en el Excel
       </td>`;
       tableBody.appendChild(tr);
@@ -615,15 +626,9 @@
   }
 
   // ── TILDE CORRECTION — Hunspell ES + diccionario DTE GT ────────────────────
-  // Estrategia:
-  //  1. Diccionario propio: apellidos GT + palabras DTE (instantáneo)
-  //  2. Hunspell ES via nspell (80 000+ palabras, carga una sola vez)
-  //  3. LanguageTool API pública (fallback si Hunspell no resuelve)
   btnAi.addEventListener('click', fixTildes);
 
-  // ── Diccionario propio GT (apellidos + palabras DTE frecuentes) ─────────────
   const DICT_GT = new Set([
-    // ── Apellidos mayas y ladinos de Guatemala ───────────────────────────────
     'ABAC','ACABAL','ACAJABÓN','ACAL','ACEVEDO','AGUILAR','AGUILERA','AGUIRRE',
     'AJANEL','AJCÁ','AJCAC','AJCHÉ','AJCOJÓM','AJÍN','AJIQUÍN','AJPACAJÁ',
     'AJPOP','AJQUEJAY','AJQUÍ','AJSIVINAC','AJTZALAM','AJTZIB','AJÚ',
@@ -675,7 +680,6 @@
     'VENTURA','VILLAGRÁN','VILLANUEVA','VILLATORO',
     'XEC','XICARÁ','XUYÁ','YAT','YAX','YAXÓN',
     'ZAPETA','ZELAYA','ZÚÑIGA',
-    // ── Palabras comunes en descripciones DTE ────────────────────────────────
     'ADMINISTRACIÓN','AGRÍCOLA','ALQUILER','ATRASO','ANÓNIMA',
     'COBRO','COMERCIAL','COMERCIALIZACIÓN','COMISIÓN','COMPAÑÍA',
     'CONSTRUCCIÓN','CONTRIBUCIÓN','CUOTA',
@@ -693,7 +697,6 @@
     'SALDO','SERVICIOS','SERVICIO','SOCIEDAD','SUSCRIPCIÓN',
     'TÉCNICO','TÉCNICA','TELECOMUNICACIONES','TRANSACCIÓN','TRANSPORTE',
     'VEHÍCULO','VENTAS',
-    // ── Palabras españolas de alta frecuencia con tilde ───────────────────
     'TAMBIÉN','ADEMÁS','SEGÚN','TRAVÉS','NÚMERO','MÁS','ESTÁ',
     'AQUÍ','ASÍ','AHÍ','AÚN','DESPUÉS','PÁGINA','ÁREA','CÓDIGO',
     'PERÍODO','ÚLTIMO','ÚNICO','PÚBLICO','BÁSICO','ECONÓMICO',
@@ -706,33 +709,25 @@
     'ÚTIL','ÚNICO',
   ]);
 
-  // ── nspell (Hunspell JS) — se carga una vez desde CDN ───────────────────────
   let nspellChecker = null;
   let nspellLoading = false;
 
   async function getNspell() {
     if (nspellChecker) return nspellChecker;
     if (nspellLoading) {
-      // Esperar hasta que cargue
       while (!nspellChecker) await sleep(100);
       return nspellChecker;
     }
     nspellLoading = true;
     try {
-      // Cargar nspell desde CDN
       await loadScript('https://unpkg.com/nspell@2/index.min.js');
-
-      // Descargar diccionario Hunspell español (aff + dic)
       const [affResp, dicResp] = await Promise.all([
         fetch('https://cdn.jsdelivr.net/npm/dictionary-es@2/index.aff'),
         fetch('https://cdn.jsdelivr.net/npm/dictionary-es@2/index.dic'),
       ]);
       if (!affResp.ok || !dicResp.ok) throw new Error('No se pudo cargar el diccionario Hunspell ES');
-
       const aff = await affResp.text();
       const dic = await dicResp.text();
-
-      // nspell expuesto globalmente tras loadScript
       nspellChecker = nspell({ aff, dic });
       log('ok', '📚 Diccionario Hunspell ES cargado (' + dic.split('\n').length.toLocaleString() + ' entradas).');
       return nspellChecker;
@@ -752,8 +747,6 @@
     });
   }
 
-  // ── Candidatos: sustituir cada "?" con vocales acentuadas ────────────────────
-  // Orden de prioridad basado en frecuencia en español
   const ACCENT_UPPER = ['É','Í','Ó','Á','Ú','Ñ','Ü'];
   const ACCENT_LOWER = ['é','í','ó','á','ú','ñ','ü'];
 
@@ -773,16 +766,13 @@
     return [...new Set(results)];
   }
 
-  // ── Validar con Hunspell (síncrono una vez cargado) ──────────────────────────
   function hunspellOk(checker, word) {
     if (!checker) return false;
-    // Hunspell trabaja con minúsculas; probar ambas formas
     return checker.correct(word) ||
            checker.correct(word.toLowerCase()) ||
            checker.correct(word.charAt(0) + word.slice(1).toLowerCase());
   }
 
-  // ── Validar con LanguageTool (API pública, sin clave) ────────────────────────
   async function ltOk(word) {
     try {
       const resp = await fetch('https://api.languagetool.org/v2/check', {
@@ -798,46 +788,33 @@
     } catch { return false; }
   }
 
-  // ── Corregir una sola palabra ─────────────────────────────────────────────────
   async function fixWord(word, checker) {
     if (!word.includes('?')) return word;
-
-    // 1. Diccionario propio (instantáneo)
-    const upper = word.toUpperCase();
     const candidatos = generarCandidatos(word);
     for (const c of candidatos) {
       if (DICT_GT.has(c.toUpperCase())) return c;
     }
-
-    // 2. Hunspell (80 000+ palabras españolas)
     if (checker) {
       for (const c of candidatos) {
         if (hunspellOk(checker, c)) return c;
       }
-      // Pedir sugerencias de Hunspell para la versión sin ? (sustituida con placeholder)
-      // Tomar el candidato cuyas sugerencias Hunspell sean el mismo o vacías
     }
-
-    // 3. LanguageTool API (para lo que Hunspell tampoco resuelva)
     for (const c of candidatos.slice(0, 20)) {
       await sleep(80);
       if (await ltOk(c)) return c;
     }
-
-    // 4. Heurística: posición en la sílaba
     return word.replace(/\?/g, (_, offset, str) => {
       const isUp = str === str.toUpperCase();
       const prev = str[offset - 1] || '';
       const next = str[offset + 1] || '';
       if (/[bcdfghjklmnpqrstvwxyz]/i.test(prev) && /[bcdfghjklmnpqrstvwxyz]/i.test(next))
-        return isUp ? 'É' : 'é';   // entre consonantes → É es lo más común
+        return isUp ? 'É' : 'é';
       if (/[bcdfghjklmnpqrstvwxyz]/i.test(prev))
-        return isUp ? 'Í' : 'í';   // vocal final de palabra
+        return isUp ? 'Í' : 'í';
       return isUp ? 'Á' : 'á';
     });
   }
 
-  // ── Corregir texto completo (frase o nombre) ─────────────────────────────────
   async function fixTexto(texto, checker) {
     if (!texto.includes('?')) return texto;
     const partes = texto.split(/(\s+)/);
@@ -850,7 +827,6 @@
 
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-  // ── Función principal ────────────────────────────────────────────────────────
   async function fixTildes() {
     const campos = ['partner_id', 'invoice_line_ids/name'];
     const uniqSet = new Set();
@@ -863,8 +839,6 @@
 
     btnAi.disabled = true;
     btnAi.textContent = '⏳ Cargando diccionario…';
-
-    // Cargar Hunspell en paralelo mientras mostramos estado
     const checker = await getNspell();
 
     log('ok', `Corrigiendo ${uniqSet.size} texto(s)… [Diccionario GT → Hunspell ES → LanguageTool]`);
@@ -872,14 +846,10 @@
 
     const mapa = {};
     const textos = [...uniqSet];
-    let dictUsed = 0, hunspellUsed = 0, ltUsed = 0;
 
     for (let i = 0; i < textos.length; i++) {
       const orig = textos[i];
       btnAi.textContent = `⏳ ${i + 1}/${textos.length}`;
-
-      // Determinar qué método se usó rastreando hit
-      const beforeDict = DICT_GT.has; // siempre true, usamos flag interno
       const corr = await fixTexto(orig, checker);
       mapa[orig] = corr;
     }
@@ -908,15 +878,17 @@
     try {
       const COLS = [
         'partner_id',
-        'serie_fel',
-        'numero_fel',
         'invoice_date',
         'invoice_line_ids/name',
         'invoice_line_ids/price_unit',
-        'ref'
+        'tipo_gasto',
+        'invoice_line_ids/account_id',
+        'serie_fel',
+        'numero_fel',
+        'ref',
+        'payment_reference'
       ];
 
-      // Build array-of-arrays: header + data
       const wsData = [
         COLS,
         ...allRows.map(r => COLS.map(c => {
@@ -928,25 +900,25 @@
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(wsData);
 
-      // Column widths (characters)
       ws['!cols'] = [
         { wch: 40 },  // partner_id
-        { wch: 38 },  // serie_fel
-        { wch: 14 },  // numero_fel
         { wch: 14 },  // invoice_date
         { wch: 64 },  // invoice_line_ids/name
         { wch: 24 },  // invoice_line_ids/price_unit
+        { wch: 16 },  // tipo_gasto
+        { wch: 26 },  // invoice_line_ids/account_id
+        { wch: 38 },  // serie_fel
+        { wch: 14 },  // numero_fel
         { wch: 48 },  // ref
+        { wch: 48 },  // payment_reference
       ];
 
-      // Freeze header row
       ws['!freeze'] = { xSplit: 0, ySplit: 1 };
 
       XLSX.utils.book_append_sheet(wb, ws, 'DTE');
 
       const filename = `DTE_Exportado_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
-      // Blob + enlace oculto: funciona en file:// en Mac (Safari y Chrome)
       const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const blob  = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url   = URL.createObjectURL(blob);
