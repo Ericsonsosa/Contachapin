@@ -16,16 +16,17 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:       #0e1117;
-      --surface:  #161b27;
-      --border:   #252d3d;
-      --accent:   #3b82f6;
-      --accent2:  #22d3ee;
-      --success:  #10b981;
-      --warning:  #f59e0b;
-      --danger:   #ef4444;
-      --text:     #e2e8f0;
-      --muted:    #64748b;
+      --bg:       #f4f6f9;
+      --surface:  #ffffff;
+      --border:   #d8e0ea;
+      --accent:   #0f2c59;
+      --accent2:  #1e56a0;
+      --gold:     #c99a3e;
+      --success:  #0f8a5f;
+      --warning:  #b87300;
+      --danger:   #c0392b;
+      --text:     #1c2431;
+      --muted:    #5f6f85;
       --mono:     'DM Mono', monospace;
       --sans:     'DM Sans', sans-serif;
     }
@@ -70,6 +71,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 28px 32px;
+      box-shadow: 0 2px 12px rgba(15,44,89,.06);
       margin-bottom: 20px;
     }
 
@@ -84,7 +86,7 @@
     }
     #drop-zone.drag-over {
       border-color: var(--accent);
-      background: rgba(59,130,246,.06);
+      background: rgba(30,86,160,.06);
     }
     #drop-zone input[type=file] {
       position: absolute; inset: 0; opacity: 0; cursor: pointer;
@@ -145,20 +147,21 @@
     }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     thead th {
-      background: #1a2236;
+      background: var(--accent);
+      color: #ffffff;
       padding: 9px 12px;
       text-align: left;
       font-family: var(--mono);
       font-size: 10px;
       text-transform: uppercase;
       letter-spacing: .07em;
-      color: var(--accent2);
+      color: #ffffff;
       position: sticky; top: 0;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
     tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
-    tbody tr:hover { background: rgba(255,255,255,.03); }
+    tbody tr:hover { background: rgba(15,44,89,.04); }
     td { padding: 8px 12px; font-family: var(--mono); font-size: 11px; vertical-align: top; }
     td.text-col  { font-family: var(--sans); font-size: 12px; }
     td.num-col   { color: var(--accent); }
@@ -168,7 +171,7 @@
 
     #log-section { display: none; }
     #log-box {
-      background: #0a0e17;
+      background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 14px;
@@ -176,7 +179,7 @@
       font-size: 11px;
       max-height: 160px;
       overflow-y: auto;
-      color: var(--muted);
+      color: #cbd5e1;
       line-height: 1.7;
     }
     .log-ok   { color: var(--success); }
@@ -198,7 +201,7 @@
     .tipo-btn:hover { border-color: var(--accent); color: var(--text); }
     .tipo-btn.active {
       border-color: var(--accent);
-      background: rgba(59,130,246,.12);
+      background: rgba(15,44,89,.08);
       color: var(--accent2);
     }
 
@@ -228,7 +231,7 @@
     .col-tag {
       font-family: var(--mono);
       font-size: 10px;
-      background: rgba(59,130,246,.15);
+      background: rgba(15,44,89,.09);
       color: var(--accent2);
       padding: 2px 6px;
       border-radius: 4px;
